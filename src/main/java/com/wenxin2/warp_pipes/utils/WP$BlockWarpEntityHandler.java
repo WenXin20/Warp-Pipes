@@ -232,11 +232,11 @@ public interface WP$BlockWarpEntityHandler {
             WP$BlockWarpEntityHandler.displayDestinationMissingMessage(player);
 
         if (warpPos != null && level.getBlockEntity(warpPos) instanceof BaseWarpBlockEntity) {
-            this.warpToBlock(entity, level, pos, state, warpPos);
+            this.warpToBlock(entity, level, pos, state, warpPos, warpBE);
         } else if (warpBE.getUUID() != null && warpBE.getWarpUuid() != null
                 && BaseWarpBlockEntity.findMatchingUUID(warpBE.getUUID(), level, pos) != null) {
             warpPos = BaseWarpBlockEntity.findMatchingUUID(warpBE.getUUID(), level, pos);
-            this.warpToBlock(entity, level, pos, state, warpPos);
+            this.warpToBlock(entity, level, pos, state, warpPos, warpBE);
 
             warpBE.setDestinationPos(warpPos);
             if (level.getBlockEntity(warpPos) instanceof BaseWarpBlockEntity destBE)
@@ -244,7 +244,8 @@ public interface WP$BlockWarpEntityHandler {
         }
     }
 
-    private void warpToBlock(Entity entity, Level level, BlockPos pos, BlockState state, BlockPos warpPos) {
+    private void warpToBlock(Entity entity, Level level, BlockPos pos, BlockState state, BlockPos warpPos,
+                             BaseWarpBlockEntity warpBE) {
         if (WarpLinkPathing.isAccidentalWarp(entity, pos, warpPos))
             return;
         if (!WarpPipeBlock.arePipesConnected(level, pos, warpPos)) {
@@ -254,17 +255,17 @@ public interface WP$BlockWarpEntityHandler {
         }
 
         BlockState warpState = level.getBlockState(warpPos);
-        WarpCost.Cost warpCost = WarpCost.getBlockCost(level, pos, warpPos, state);
+        WarpPrice.Price warpPrice = WarpPrice.getBlockPrice(level, pos, warpPos, state);
         Vec3 startPos = entity.position();
 
-        if (!WarpCost.canAfford(entity, warpCost))
+        if (!WarpPrice.canAfford(entity, warpPrice))
             return;
 
         if (warpState.getBlock() instanceof WarpPipeBlock)
             WarpPipeBlockEntity.warp(entity, warpPos, level, warpState);
         if (state.getBlock() instanceof WarpPipeBlock)
             level.playSound(null, pos, SoundRegistry.PIPE_WARPS.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
-        WarpCost.chargeIfWarped(entity, startPos, warpCost);
+        WarpPrice.chargeIfWarped(entity, startPos, warpPrice, warpBE);
         WarpReturn.onWarped(entity, warpPos, startPos);
 
         if (level instanceof ServerLevel serverLevel && !entity.position().equals(startPos))

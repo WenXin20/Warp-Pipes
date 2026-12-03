@@ -1,5 +1,6 @@
 package com.wenxin2.warp_pipes.registries;
 
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
@@ -33,6 +34,8 @@ public class ConfigRegistry
     public static ModConfigSpec.BooleanValue DEBUG_SELECTION_BOX;
     public static ModConfigSpec.BooleanValue DEBUG_SELECTION_BOX_CREATIVE;
     public static ModConfigSpec.BooleanValue DISABLE_CLEAR_PIPE_TELEPORTING;
+    public static ModConfigSpec.BooleanValue DISABLE_PAYMENTS_TAB;
+    public static ModConfigSpec.BooleanValue DISABLE_PIPE_PRICES;
     public static ModConfigSpec.BooleanValue DISABLE_PLAYER_WARP_DISRUPTING;
     public static ModConfigSpec.BooleanValue DISABLE_TEXT;
     public static ModConfigSpec.BooleanValue DISABLE_WARP_COOLDOWN_PARTICLES;
@@ -55,12 +58,17 @@ public class ConfigRegistry
     public static ModConfigSpec.BooleanValue WAX_DISABLES_WARP_LINKING;
     public static ModConfigSpec.BooleanValue WAX_DISABLES_WATER_SPOUTS;
 
+    public static ModConfigSpec.IntValue MAX_STASHED_XP_LEVEL;
     public static ModConfigSpec.IntValue WARP_PIPE_COOLDOWN;
+    public static ModConfigSpec.IntValue WARP_PIPE_OWNER_HEAD_X;
+    public static ModConfigSpec.IntValue WARP_PIPE_OWNER_HEAD_Y;
     public static ModConfigSpec.IntValue WARP_DISRUPTING_COOLDOWN;
     public static ModConfigSpec.IntValue WATER_SPOUT_REGROW_DELAY;
 
-    public static ModConfigSpec.DoubleValue WARP_PIPE_FUEL_COST_MULTIPLIER;
-    public static ModConfigSpec.DoubleValue WARP_PIPE_XP_COST_MULTIPLIER;
+    public static ModConfigSpec.DoubleValue WARP_PIPE_FUEL_PRICE_MULTIPLIER;
+    public static ModConfigSpec.DoubleValue WARP_PIPE_XP_PRICE_MULTIPLIER;
+
+    public static ModConfigSpec.ConfigValue<String> LIFETIME_PANEL_ITEM;
 
     private ConfigRegistry() {
         ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
@@ -83,6 +91,19 @@ public class ConfigRegistry
                     .comment("Disable the smoke particles at warp pipe entrances while on warp cooldown.")
                     .comment("§9[Default: false]")
                     .define("disable_warp_cooldown_particles", false);
+            LIFETIME_PANEL_ITEM = BUILDER.translation("configuration.warp_pipes.lifetime_panel_item")
+                    .comment("The item icon displayed in the Warp Pipe's lifetime earnings panel.")
+                    .comment("Leave blank to use the lifetime payments icon.")
+                    .comment("§9[Default: \"\"]")
+                    .define("lifetime_panel_item", "", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
+            WARP_PIPE_OWNER_HEAD_X = BUILDER.translation("configuration.warp_pipes.warp_pipe_owner_head_x")
+                    .comment("The horizontal position of the owner's head in the payments tab, relative to the GUI.")
+                    .comment("§9[Default: 182]")
+                    .defineInRange("warp_pipe_owner_head_x", 182, -10000, 10000);
+            WARP_PIPE_OWNER_HEAD_Y = BUILDER.translation("configuration.warp_pipes.warp_pipe_owner_head_y")
+                    .comment("The vertical position of the owner's head in the payments tab, relative to the GUI.")
+                    .comment("§9[Default: 4]")
+                    .defineInRange("warp_pipe_owner_head_y", 4, -10000, 10000);
         BUILDER.pop();
 
         BUILDER.push(CATEGORY_COMMON);
@@ -125,8 +146,23 @@ public class ConfigRegistry
                         .comment("Warping gives the player a brief blindness effect.")
                         .comment("§9[Default: true]")
                         .define("blindness_effect", true);
+                DISABLE_PAYMENTS_TAB = BUILDER.translation("configuration.warp_pipes.disable_payments_tab")
+                        .comment("Disables the payments tab, including collecting, automating, and bottling payments, and transferring ownership.")
+                        .comment("Players are still charged and earnings are still saved unless prices are also disabled.")
+                        .comment("§9[Default: false]")
+                        .define("disable_payments_tab", false);
+                DISABLE_PIPE_PRICES = BUILDER.translation("configuration.warp_pipes.disable_pipe_prices")
+                        .comment("Disables pipe prices and price multipliers completely.")
+                        .comment("§9[Default: false]")
+                        .define("disable_pipe_prices", false);
+                MAX_STASHED_XP_LEVEL = BUILDER.translation("configuration.warp_pipes.max_stashed_xp_level")
+                        .comment("The maximum level of XP a warp pipe can stash. XP earned above this level is voided.")
+                        .comment("Pipes already above this level keep their XP.")
+                        .comment("§9[Default: 60]")
+                        .defineInRange("max_stashed_xp_level", 60, 1, 1000);
                 REQUIRE_CONNECTED_PIPES = BUILDER.translation("configuration.warp_pipes.require_connected_pipes")
                         .comment("Only teleport to a linked warp pipe connected to the destination pipe by pipes of the same color. Pipe Junctions can connect pipes of different colors.")
+                        .comment("If true, overrides the checkbox in the pipe gui.")
                         .comment("§9[Default: false]")
                         .define("require_connected_pipes", false);
                 TELEPORT_CONTRAPTIONS = BUILDER.translation("configuration.warp_pipes.teleport_contraptions")
@@ -154,14 +190,16 @@ public class ConfigRegistry
                         .comment("Allow warp pipes to spawn mobs.")
                         .comment("§9[Default: true]")
                         .define("warp_pipe_spawns_mobs", true);
-                WARP_PIPE_XP_COST_MULTIPLIER = BUILDER.translation("configuration.warp_pipes.warp_pipe_xp_cost_multiplier")
+                WARP_PIPE_XP_PRICE_MULTIPLIER = BUILDER.translation("configuration.warp_pipes.warp_pipe_xp_price_multiplier")
                         .comment("Experience points a player spends per block of distance when warping.")
+                        .comment("Overrides all prices in the pipe gui.")
                         .comment("§6[Set to 0 to disable]§b")
-                        .defineInRange("warp_pipe_xp_cost_multiplier", 0.0, 0.0, 5.0);
-                WARP_PIPE_FUEL_COST_MULTIPLIER = BUILDER.translation("configuration.warp_pipes.warp_pipe_fuel_cost_multiplier")
+                        .defineInRange("warp_pipe_xp_price_multiplier", 0.0, 0.0, 5.0);
+                WARP_PIPE_FUEL_PRICE_MULTIPLIER = BUILDER.translation("configuration.warp_pipes.warp_pipe_fuel_price_multiplier")
                         .comment("Amount of items in the `warp_pipes:warp_fuel` item tag (ender pearls by default) a player spends per block of distance when warping.")
+                        .comment("Overrides all prices in the pipe gui.")
                         .comment("§6[Set to 0 to disable]§b")
-                        .defineInRange("warp_pipe_fuel_cost_multiplier", 0.0, 0.0, 1.0);
+                        .defineInRange("warp_pipe_fuel_price_multiplier", 0.0, 0.0, 1.0);
                 WAX_DISABLES_BUBBLES = BUILDER.translation("configuration.warp_pipes.wax_disables_bubbles")
                         .comment("Allows waxing pipes to disable the Pipe Bubbles button.")
                         .comment("§9[Default: true]")
@@ -208,6 +246,7 @@ public class ConfigRegistry
                         .defineInRange("water_spout_regrow_delay", 10, 0, 72000);
                 WATER_SPOUTS_REQUIRE_WATER = BUILDER.translation("configuration.warp_pipes.water_spouts_require_water")
                         .comment("Water spouts only flow when a connected pipe entrance opens into water.")
+                        .comment("If true, overrides the checkbox in the pipe gui.")
                         .comment("§9[Default: false]")
                         .define("water_spouts_require_water", false);
             BUILDER.pop();

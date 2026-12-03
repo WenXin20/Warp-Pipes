@@ -2,17 +2,25 @@ package com.wenxin2.warp_pipes.network;
 
 import com.wenxin2.warp_pipes.network.server_bound.data.ClosePipeButtonPayload;
 import com.wenxin2.warp_pipes.network.server_bound.data.ConnectedPipesCheckboxPayload;
+import com.wenxin2.warp_pipes.network.server_bound.data.MenuTypePayload;
+import com.wenxin2.warp_pipes.network.server_bound.data.PaymentsPayload;
 import com.wenxin2.warp_pipes.network.server_bound.data.PipeBubblesButtonPayload;
 import com.wenxin2.warp_pipes.network.server_bound.data.PipeBubblesSliderPayload;
+import com.wenxin2.warp_pipes.network.server_bound.data.PipePricePayload;
 import com.wenxin2.warp_pipes.network.server_bound.data.RenamePipePayload;
+import com.wenxin2.warp_pipes.network.server_bound.data.TransferOwnerPayload;
 import com.wenxin2.warp_pipes.network.server_bound.data.WaterSourceCheckboxPayload;
 import com.wenxin2.warp_pipes.network.server_bound.data.WaterSpoutButtonPayload;
 import com.wenxin2.warp_pipes.network.server_bound.data.WaterSpoutSliderPayload;
 import com.wenxin2.warp_pipes.network.server_bound.handler.ClosePipeButtonPacket;
 import com.wenxin2.warp_pipes.network.server_bound.handler.ConnectedPipesCheckboxPacket;
+import com.wenxin2.warp_pipes.network.server_bound.handler.MenuTypePacket;
+import com.wenxin2.warp_pipes.network.server_bound.handler.PaymentsPacket;
 import com.wenxin2.warp_pipes.network.server_bound.handler.PipeBubblesButtonPacket;
 import com.wenxin2.warp_pipes.network.server_bound.handler.PipeBubblesSliderPacket;
+import com.wenxin2.warp_pipes.network.server_bound.handler.PipePricePacket;
 import com.wenxin2.warp_pipes.network.server_bound.handler.RenamePipePacket;
+import com.wenxin2.warp_pipes.network.server_bound.handler.TransferOwnerPacket;
 import com.wenxin2.warp_pipes.network.server_bound.handler.WaterSourceCheckboxPacket;
 import com.wenxin2.warp_pipes.network.server_bound.handler.WaterSpoutButtonPacket;
 import com.wenxin2.warp_pipes.network.server_bound.handler.WaterSpoutSliderPacket;
@@ -40,6 +48,10 @@ public class PacketHandler {
         registrar.playToServer(WaterSpoutButtonPayload.SPOUT_STATE_PAYLOAD, WaterSpoutButtonPayload.STREAM_CODEC, WaterSpoutButtonPacket.get()::handle);
         registrar.playToServer(WaterSourceCheckboxPayload.PAYLOAD, WaterSourceCheckboxPayload.STREAM_CODEC, WaterSourceCheckboxPacket.get()::handle);
         registrar.playToServer(ConnectedPipesCheckboxPayload.PAYLOAD, ConnectedPipesCheckboxPayload.STREAM_CODEC, ConnectedPipesCheckboxPacket.get()::handle);
+        registrar.playToServer(MenuTypePayload.PAYLOAD, MenuTypePayload.STREAM_CODEC, MenuTypePacket.get()::handle);
+        registrar.playToServer(PaymentsPayload.PAYLOAD, PaymentsPayload.STREAM_CODEC, PaymentsPacket.get()::handle);
+        registrar.playToServer(PipePricePayload.PAYLOAD, PipePricePayload.STREAM_CODEC, PipePricePacket.get()::handle);
+        registrar.playToServer(TransferOwnerPayload.PAYLOAD, TransferOwnerPayload.STREAM_CODEC, TransferOwnerPacket.get()::handle);
     }
 
     public static <MSG extends CustomPacketPayload> void sendToServer(MSG message) {

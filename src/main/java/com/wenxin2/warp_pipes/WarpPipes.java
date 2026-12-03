@@ -68,6 +68,7 @@ public class WarpPipes
 
         NeoForge.EVENT_BUS.addListener(WarpPipesEventHandlers::onRightClickBlock);
         bus.addListener(RegistryEventHandlers::gatherData);
+        bus.addListener(RegistryEventHandlers::registerCapabilities);
     }
 
     private static void sableModule() {

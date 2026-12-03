@@ -21,7 +21,6 @@ import java.util.EnumMap;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
@@ -36,6 +35,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -94,7 +94,7 @@ public class ModRegistry {
                                         Stream.of(CLEAR_WARP_PIPE.get())).toArray(Block[]::new))
                         .build(null));
 
-        WARP_PIPE_MENU = WarpPipes.MENUS.register("warp_pipe", () -> new MenuType<>(WarpPipeMenu::new, FeatureFlags.REGISTRY.allFlags()));
+        WARP_PIPE_MENU = WarpPipes.MENUS.register("warp_pipe", () -> IMenuTypeExtension.create(WarpPipeMenu::new));
 
         RAINBOW_STAR = WarpPipes.PARTICLES.register("rainbow_star", () -> new ParticleType<WarpStarParticleOption>(false) {
             @Override

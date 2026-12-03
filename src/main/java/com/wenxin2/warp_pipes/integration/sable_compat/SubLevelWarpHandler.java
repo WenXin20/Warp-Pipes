@@ -4,7 +4,7 @@ import com.wenxin2.warp_pipes.blocks.ClearWarpPipeBlock;
 import com.wenxin2.warp_pipes.blocks.WarpPipeBlock;
 import com.wenxin2.warp_pipes.blocks.entities.BaseWarpBlockEntity;
 import com.wenxin2.warp_pipes.registries.ConfigRegistry;
-import com.wenxin2.warp_pipes.utils.WarpCost;
+import com.wenxin2.warp_pipes.utils.WarpPrice;
 import com.wenxin2.warp_pipes.utils.WarpLinkParticles;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -130,15 +130,15 @@ public class SubLevelWarpHandler {
                 continue;
 
             List<Player> passengers = SubLevelWarpHandler.getPassengers(level, bounds);
-            WarpCost.Cost warpCost = WarpCost.getBlockCost(entrance.center().distanceTo(exit.center()), state);
+            WarpPrice.Price warpPrice = WarpPrice.getBlockPrice(entrance.center().distanceTo(exit.center()), state);
 
-            if (!WarpCost.canAfford(passengers, warpCost))
+            if (!WarpPrice.canAfford(passengers, warpPrice))
                 continue;
 
             if (!SubLevelWarpHandler.warp(sub, entrance, motion, exit))
                 continue;
 
-            WarpCost.charge(passengers, warpCost);
+            WarpPrice.charge(passengers, warpPrice);
             PENDING_LOADS.remove(sub.getUniqueId());
             WarpLinkParticles.spawnWarpTransition(level, pos, state, exit.pos(), level.getBlockState(exit.pos()));
             WARP_COOLDOWNS.put(sub.getUniqueId(), level.getGameTime() + ConfigRegistry.WARP_PIPE_COOLDOWN.get());

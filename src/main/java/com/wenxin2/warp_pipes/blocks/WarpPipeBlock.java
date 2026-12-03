@@ -50,11 +50,13 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.TooltipFlag;
@@ -79,8 +81,11 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.LavaFluid;
 import net.minecraft.world.level.material.WaterFluid;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -88,12 +93,13 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 public class WarpPipeBlock extends BaseEntityDirectionalBlock {
+    private static final Map<Level, Map<PipeConnection, CachedConnection>> CONNECTION_CACHE = new WeakHashMap<>();
+    private static final int CONNECTION_CACHE_TICKS = 40;
     public static final int MAX_ENTRANCE_GROUP_SIZE = 64;
     public static final int MAX_WATER_SEARCH_SIZE = 512;
     public static final int MAX_CONNECTION_SEARCH_SIZE = 4096;
     private static final int MAX_CONNECTION_CACHE_SIZE = 1024;
-    private static final int CONNECTION_CACHE_TICKS = 40;
-    private static final Map<Level, Map<PipeConnection, CachedConnection>> CONNECTION_CACHE = new WeakHashMap<>();
+    public static final int XP_PER_BOTTLE = 13;
 
     private record PipeConnection(BlockPos from, BlockPos to) {}
 
@@ -185,6 +191,8 @@ public class WarpPipeBlock extends BaseEntityDirectionalBlock {
     protected int getAnalogOutputSignal(BlockState state, Level world, BlockPos pos) {
         BlockEntity blockEntity = world.getBlockEntity(pos);
         if (blockEntity instanceof WarpPipeBlockEntity warpPipeBE) {
+            if (warpPipeBE.hasPayment())
+                return warpPipeBE.getPaymentSignal();
             if (warpPipeBE.hasWaterSpout())
                 return Math.min(warpPipeBE.getSpoutHeight(), 15);
             else if (warpPipeBE.hasBubbles())
@@ -226,14 +234,56 @@ public class WarpPipeBlock extends BaseEntityDirectionalBlock {
 
         if (state.getValue(ENTRANCE) && player.getItemInHand(hand).is(TagRegistry.WRENCHES)) {
             if (blockEntity instanceof WarpPipeBlockEntity pipeBlockEntity) {
-                player.openMenu(new SimpleMenuProvider((id, playerInventory, playerIn) -> new WarpPipeMenu(id,
-                        playerInventory, pipeBlockEntity.getDataAccess(), ContainerLevelAccess.create(level, pos)), pipeBlockEntity.getDisplayName()));
+
+                if (!level.isClientSide) {
+                    if (!pipeBlockEntity.hasOwner())
+                        pipeBlockEntity.setPipeOwner(player);
+                    boolean canManagePayments = pipeBlockEntity.canManagePayments(player);
+                    if (!pipeBlockEntity.canAccessPayments(player) && pipeBlockEntity.getMenuType() == WarpPipeMenu.PAYMENTS_TAB)
+                        pipeBlockEntity.setMenuType(WarpPipeMenu.WARP_PIPE_TAB);
+
+                    player.openMenu(new SimpleMenuProvider((id, playerInventory, playerIn) ->
+                            new WarpPipeMenu(id, playerInventory,
+                                    pipeBlockEntity.getDataAccess(), ContainerLevelAccess.create(level, pos), pos,
+                                    pipeBlockEntity.getDestinationPos(), pipeBlockEntity.createPriceContainer(),
+                                    pipeBlockEntity.createDepositContainer(), canManagePayments),
+                            pipeBlockEntity.getDisplayName()), buf -> {
+                        buf.writeBlockPos(pos);
+                        buf.writeOptional(Optional.ofNullable(pipeBlockEntity.getDestinationPos()), BlockPos.STREAM_CODEC);
+                        buf.writeBoolean(canManagePayments);
+                        buf.writeVarInt(pipeBlockEntity.getConfigPrice().xp());
+
+                        ContainerData data = pipeBlockEntity.getDataAccess();
+                        for (int index = 0; index < WarpPipeMenu.DATA_COUNT; index++)
+                            buf.writeVarInt(data.get(index));
+
+                        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, pipeBlockEntity.createPriceContainer().getItem(0));
+                        for (int slot = 0; slot < WarpPipeBlockEntity.DEPOSIT_SLOTS; slot++)
+                            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, pipeBlockEntity.getDeposit(slot));
+                    });
+                }
+
                 if (player instanceof ServerPlayer serverPlayer) {
                     CriteriaTriggers.ITEM_USED_ON_BLOCK.trigger(serverPlayer, pos, stack);
                     player.awardStat(Stats.ITEM_USED.get(stack.getItem()));
                 }
             }
             return ItemInteractionResult.SUCCESS;
+        }
+
+        if (WarpPipeBlock.canBottleXp(state, stack, player, blockEntity)) {
+            if (!level.isClientSide && blockEntity instanceof WarpPipeBlockEntity pipeBE) {
+                if (player instanceof ServerPlayer serverPlayer)
+                    CriteriaTriggers.ITEM_USED_ON_BLOCK.trigger(serverPlayer, pos, stack);
+                player.awardStat(Stats.ITEM_USED.get(item));
+
+                pipeBE.takeStashedXp(XP_PER_BOTTLE);
+                player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player,
+                        new ItemStack(Items.EXPERIENCE_BOTTLE), false));
+                level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, pitch);
+                level.gameEvent(player, GameEvent.FLUID_PICKUP, pos);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
 
         if (state.getValue(ENTRANCE) && player.isCreative()
@@ -385,9 +435,10 @@ public class WarpPipeBlock extends BaseEntityDirectionalBlock {
     public void setPlacedBy(Level world, BlockPos pos, BlockState state, @Nullable LivingEntity entity, ItemStack stack) {
         BlockEntity blockEntity = world.getBlockEntity(pos);
         if (blockEntity instanceof WarpPipeBlockEntity pipeBE) {
-            if (stack.has(DataComponents.CUSTOM_NAME) || stack.has(DataComponentRegistry.PIPE_NAME)) {
-                pipeBE.setCustomName(stack.getHoverName());
-                pipeBE.setPipeName(stack.getHoverName());
+            Component name = stack.getOrDefault(DataComponents.CUSTOM_NAME, stack.get(DataComponentRegistry.PIPE_NAME));
+            if (name != null) {
+                pipeBE.setCustomName(name);
+                pipeBE.setPipeName(name);
                 pipeBE.setChanged();
             }
 
@@ -401,8 +452,29 @@ public class WarpPipeBlock extends BaseEntityDirectionalBlock {
                 pipeBE.setChanged();
             }
 
+            if (!world.isClientSide && !pipeBE.hasOwner() && entity instanceof Player player && !player.isFakePlayer())
+                pipeBE.setPipeOwner(player);
+
             pipeBE.onLoad();
         }
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof WarpPipeBlockEntity pipeBE)
+            pipeBE.dropEarnings();
+        super.onRemove(state, level, pos, newState, isMoving);
+    }
+
+    @NotNull
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        List<ItemStack> drops = super.getDrops(state, params);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof WarpPipeBlockEntity pipeBE)
+            for (ItemStack stack : drops)
+                if (stack.is(this.asItem()))
+                    pipeBE.saveDropData(stack, params.getLevel().registryAccess());
+        return drops;
     }
 
     @Override
@@ -688,21 +760,32 @@ public class WarpPipeBlock extends BaseEntityDirectionalBlock {
         }
     }
 
+    public static boolean canBottleXp(BlockState state, ItemStack stack, Player player, @Nullable BlockEntity blockEntity) {
+        return state.getValue(ENTRANCE) && stack.is(Items.GLASS_BOTTLE)
+                && blockEntity instanceof WarpPipeBlockEntity pipeBE
+                && pipeBE.getStashedXp() >= XP_PER_BOTTLE && pipeBE.canAccessPayments(player);
+    }
+
     public static boolean hasBubbles(BlockGetter blockGetter, BlockPos pos) {
         return blockGetter.getBlockEntity(pos) instanceof WarpPipeBlockEntity pipeBE && pipeBE.hasBubbles();
     }
 
     public static boolean isConnectedToWater(Level level, BlockPos start) {
-        BlockState startState = level.getBlockState(start);
-        Set<BlockPos> visited = new HashSet<>(Set.of(start));
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(start));
+        return WarpPipeBlock.findConnectedWater(level, start, false) != null;
+    }
+
+    @Nullable
+    public static BlockPos findConnectedWater(Level level, BlockPos startPos, boolean sourceOnly) {
+        BlockState startState = level.getBlockState(startPos);
+        Set<BlockPos> visited = new HashSet<>(Set.of(startPos));
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(startPos));
 
         while (!queue.isEmpty()) {
             BlockPos pos = queue.poll();
             BlockState state = level.getBlockState(pos);
 
-            if (WarpPipeBlock.isColoredPipe(state) && state.getValue(ENTRANCE) && WarpPipeBlock.isOpeningInWater(level, pos, state))
-                return true;
+            if (WarpPipeBlock.isColoredPipe(state) && state.getValue(ENTRANCE) && WarpPipeBlock.isOpeningInWater(level, pos, state, sourceOnly))
+                return pos.relative(state.getValue(FACING));
 
             for (Direction direction : Direction.values()) {
                 BlockPos next = pos.relative(direction);
@@ -714,7 +797,7 @@ public class WarpPipeBlock extends BaseEntityDirectionalBlock {
                 }
             }
         }
-        return false;
+        return null;
     }
 
     public static boolean arePipesConnected(Level level, BlockPos from, BlockPos to) {
@@ -833,8 +916,9 @@ public class WarpPipeBlock extends BaseEntityDirectionalBlock {
         return state.getValue(FACING).getAxis() == direction.getAxis();
     }
 
-    private static boolean isOpeningInWater(Level level, BlockPos pos, BlockState state) {
-        return level.getFluidState(pos.relative(state.getValue(FACING))).is(FluidTags.WATER);
+    private static boolean isOpeningInWater(Level level, BlockPos pos, BlockState state, boolean sourceOnly) {
+        FluidState fluidState = level.getFluidState(pos.relative(state.getValue(FACING)));
+        return fluidState.is(FluidTags.WATER) && (!sourceOnly || fluidState.isSource());
     }
 
     public static boolean hasWaterSpout(BlockGetter blockGetter, BlockPos pos) {
