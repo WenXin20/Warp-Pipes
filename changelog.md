@@ -1,5 +1,4 @@
 ## Update 3.3.1
-- Ported changes from Marioverse:
 - Revamped the Warp Pipe gui
   - Added a Warp Pipe tab
     - Close Pipe & Rename Pipe buttons
