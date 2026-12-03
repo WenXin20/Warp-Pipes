@@ -1,32 +1,20 @@
 ## Update 3.3.1
 - Ported changes from Marioverse:
 - Revamped the Warp Pipe gui
-  - Added tabs for Warp Pipe, Waterworks, & Payments
-  - An item and/or xp price can now be set per pipe to charge players for warping
-  - Collect payments from the payments tab, or void any payments
-    - Holds up to 4 stacks of items and 60 levels of xp, any extra is voided. The xp limit is configurable
-    - Stashed xp can be bottled by right-clicking with a glass bottle
-  - Added a checkbox to enable automation of payments with hoppers/pipes
-  - Added a panel for lifetime earnings
-  - Only the pipe owners or server operators can change the price and collect payments
-  - Added a button to transfer the owner, or add/remove additional owners
-    - The owner's head can be moved by dragging it
-  - Added configs to disable prices or the payments tab
-    - Disabling both restores the classic single page gui, without tabs
-- Added JEI & REI compat to keep items from overlapping the gui tabs
-- Pipes now drop their payments when broken
-- Pipes now keep their changed settings and wax when broken
-  - Waxed pipes also keep their links, owners, & lifetime earnings
-- Water spouts now consume the required water source when bucketed or drained
-- Water can be extracted from pipes with water spouts
-- Renamed the xp & fuel cost multiplier configs to price multipliers
-  - These need to be set again if they were changed
-- Added checkmark boxes to the pipe gui to require connecting pipes for warping.
-  - Waxing prevents changing it
-  - The config still overrides this
-- Added checkmark boxes to the pipe gui to require water source for water spouts.
-  - Waxing prevents changing it
-  - The config still overrides this
+  - Added a Warp Pipe tab
+    - Close Pipe & Rename Pipe buttons
+    - A checkbox to require connected pipes to warp
+    - An item or xp price can now be set per pipe for the player to charge.
+  - Added a Waterworks tab
+    - Water Spouts and Underwater Bubbles buttons and sliders
+    - Added a checkbox for water spouts to require a water source at an opposite entrance of a connected pipe
+  - Added a Payments tab
+    - Added a button to transfer the owner, or add/remove additional owners
+    - Collect payments from the payments tab, or void any payments
+    - Added a checkbox to enable automation of payments with hoppers/pipes
+    - Only the pipe owner can change the price and collect payments
+  - Added configs to override the above
+  - If both payments tab and warp prices are disabled in the config, the old gui is used
 - Improved disconnected pipe message
 - Fixed pipe gui background being too dark
 - Fixed pipe gui sliders not working with scrolling and click-dragging
